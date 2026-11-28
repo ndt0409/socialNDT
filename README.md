@@ -32,7 +32,7 @@ Mở tệp `index.html` bằng trình duyệt (Chrome, Edge, Firefox, Safari) tr
 - **Đăng ký / Đăng nhập:** tài khoản đầu tiên là Quản trị viên, các tài khoản sau chờ duyệt. Mật khẩu lưu dạng băm SHA-256, không lưu văn bản gốc.
 - **Bảng tin:** đăng bài viết, thêm ảnh, thích, bình luận, xóa bài của mình. Có sẵn 3 bài demo, ghi rõ `DEMO`.
 - **Nhóm:** 3 nhóm demo, tạo nhóm mới, tham gia / rời nhóm, lọc bảng tin theo nhóm.
-- **Trò chuyện:** danh sách hội thoại, mở một cuộc trò chuyện và nhắn tin.
+- **Trò chuyện:** nhắn 1-1 và nhóm chat (nút **Tạo nhóm chat**, chọn tên nhóm + ít nhất 2 thành viên, tin nhắn nhóm hiện tên người gửi), gửi ảnh trong tin nhắn (tối đa 1,5MB), mỗi tin nhắn hiện giờ gửi (HH:MM), hội thoại sắp xếp theo tin nhắn mới nhất, tin nhắn chưa đọc có huy hiệu đếm (cả ở menu Trò chuyện), tìm kiếm hội thoại theo tên, xóa cuộc trò chuyện và xóa tin nhắn của chính mình. Enter để gửi.
 - **Sự kiện:** xem sự kiện, tạo sự kiện mới, RSVP **Sẽ đi / Quan tâm**, số lượng cập nhật ngay.
 - **Tài liệu:** thêm tài liệu bằng tên + link, hoặc tải tệp lên (chỉ lưu tên và dung lượng, không lưu nội dung tệp).
 - **Thông báo:** xem thông báo, đánh dấu đã đọc tất cả, huy hiệu chưa đọc tự xóa khi đã đọc hết.
@@ -44,6 +44,8 @@ Giao diện tiếng Việt, màu cam san hô, dùng font Be Vietnam Pro (có fon
 ## Lưu ý về dữ liệu
 
 Bản tĩnh này lưu dữ liệu **cục bộ trên trình duyệt** (localStorage): tài khoản, bài viết, tin nhắn, sự kiện, tài liệu, thành viên bạn thêm chỉ thấy trên thiết bị / trình duyệt đó.
+
+**Giới hạn thật của chat ở bản tĩnh này:** tin nhắn chat cũng chỉ lưu trong localStorage của từng trình duyệt, nên hai người khác nhau dùng hai máy / hai trình duyệt khác nhau sẽ **không thấy tin nhắn của nhau** — mỗi người chỉ thấy tin nhắn của chính mình và dữ liệu demo trên máy mình. Muốn chat chung thật giữa các thành viên thì dùng **bản đầy đủ trong Muse**, nơi dữ liệu lưu phía máy chủ và mọi người thấy cùng một nội dung.
 
 Bản đầy đủ trong Muse lưu dữ liệu phía máy chủ, nên mọi người trong nhóm sẽ thấy cùng một nội dung. Bản GitHub này dùng để giữ code, chạy thử và cập nhật tính năng dần.
 

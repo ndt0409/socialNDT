@@ -58,6 +58,13 @@ label{font-size:13px;font-weight:700;color:#374151}
 .msg{max-width:78%;padding:9px 12px;border-radius:14px;margin:6px 0;font-size:15px}
 .msg.mine{margin-left:auto;background:var(--coral);color:#fff;border-bottom-right-radius:4px}
 .msg.theirs{background:#f3f4f6;border-bottom-left-radius:4px}
+.msg img{max-width:100%;border-radius:10px;margin-top:4px;display:block}
+.msg .time{font-size:11px;opacity:.75;display:block;text-align:right;margin-top:3px}
+.msg .del-msg{background:none;border:0;cursor:pointer;color:inherit;opacity:.7;font-size:15px;line-height:1;padding:0 0 0 6px;float:right}
+.msg .del-msg:hover{opacity:1}
+.chat-del{background:none;border:0;cursor:pointer;color:#9ca3af;font-size:18px;line-height:1;padding:4px 6px}
+.chat-del:hover{color:#b91c1c}
+.chat-row-unread{font-weight:700}
 .chatbox{display:flex;gap:8px;margin-top:10px}
 .chatbox input{margin:0}
 .notif{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -161,12 +168,27 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
 
     <!-- TRÒ CHUYỆN -->
     <section id="view-chat" class="hidden">
-      <div class="card"><h2>Trò chuyện</h2><p class="muted">Tin nhắn lưu trên trình duyệt này (localStorage).</p></div>
+      <div class="card"><h2>Trò chuyện</h2><p class="muted">Tin nhắn lưu trên trình duyệt này (localStorage). Mở một cuộc trò chuyện để đánh dấu đã đọc.</p>
+        <input id="chatSearch" type="text" placeholder="Tìm cuộc trò chuyện theo tên…" oninput="renderChats()">
+        <div class="row" style="margin-top:6px"><button class="btn small" onclick="showGroupChatForm()">👥 Tạo nhóm chat</button></div>
+      </div>
+      <div class="card hidden" id="groupChatForm">
+        <h3>Tạo nhóm chat mới</h3>
+        <label>Tên nhóm chat</label><input id="groupChatName" type="text" placeholder="Ví dụ: Nhóm đi Đà Lạt">
+        <label>Chọn ít nhất 2 thành viên</label>
+        <div id="groupChatMembers"></div>
+        <div class="row" style="margin-top:8px"><button class="btn" onclick="createGroupChat()">Tạo nhóm chat</button><button class="btn ghost" onclick="document.getElementById('groupChatForm').classList.add('hidden')">Hủy</button></div>
+      </div>
       <div class="card"><div id="chatList"></div></div>
       <div class="card hidden" id="chatBox">
         <div class="row"><button class="btn ghost small" onclick="closeChat()">← Danh sách</button><b id="chatWith"></b></div>
         <div id="chatMessages" style="margin-top:10px"></div>
-        <div class="chatbox"><input id="chatInput" type="text" placeholder="Nhắn tin…" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn" onclick="sendChat()">Gửi</button></div>
+        <div class="chatbox">
+          <label class="btn ghost small" style="cursor:pointer;flex:none" title="Gửi ảnh">📷 <input type="file" id="chatPhoto" accept="image/*" class="hidden"></label>
+          <input id="chatInput" type="text" placeholder="Nhắn tin… (Enter để gửi)" onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="btn" onclick="sendChat()">Gửi</button>
+        </div>
+        <p class="muted" id="chatPhotoName"></p>
       </div>
     </section>
 
@@ -248,9 +270,16 @@ function seed(){return{
   {id:'p2',author:'Thu Hằng',groupId:'g2',text:'Mình vừa tìm được homestay đẹp ở Đà Lạt, giá cũng ổn. Nhóm mình đi tháng sau không? 🏔️',photo:'',likes:['m1'],comments:[{author:'Phương Linh',text:'Đẹp quá, cho mình xin link với!'}],time:'Hôm qua · 20:40',demo:true},
   {id:'p3',author:'Đức Anh',groupId:'g3',text:'Sáng mai 6h sân cầu lông quen thuộc, ai dậy sớm được thì ra nhé. 🏸',photo:'',likes:[],comments:[],time:'Hôm qua · 18:05',demo:true}],
  chats:[
-  {id:'c1',with:'Minh Anh',msgs:[{from:'Minh Anh',text:'Ê, cuối tuần đi ăn lẩu không?'},{from:'Bạn',text:'Đi chứ, mấy giờ?'},{from:'Minh Anh',text:'7h tối, mình đặt bàn rồi nhé.'}]},
-  {id:'c2',with:'Quốc Bảo',msgs:[{from:'Quốc Bảo',text:'Gửi mình ảnh hôm qua với!'},{from:'Bạn',text:'Ok, để mình gửi.'}]},
-  {id:'c3',with:'Nhóm Du lịch cùng nhau',msgs:[{from:'Thu Hằng',text:'Mọi người xem homestay mình gửi nhé.'},{from:'Phương Linh',text:'Mình thấy ổn đó.'}]}],
+  {id:'c1',with:'Minh Anh',isGroup:false,members:['Minh Anh'],unread:1,msgs:[
+   {id:'mg1',from:'Minh Anh',text:'Ê, cuối tuần đi ăn lẩu không?',time:Date.now()-1000*60*95},
+   {id:'mg2',from:'Bạn',text:'Đi chứ, mấy giờ?',time:Date.now()-1000*60*90},
+   {id:'mg3',from:'Minh Anh',text:'7h tối, mình đặt bàn rồi nhé.',time:Date.now()-1000*60*85}]},
+  {id:'c2',with:'Quốc Bảo',isGroup:false,members:['Quốc Bảo'],unread:1,msgs:[
+   {id:'mg4',from:'Quốc Bảo',text:'Gửi mình ảnh hôm qua với!',time:Date.now()-1000*60*60},
+   {id:'mg5',from:'Bạn',text:'Ok, để mình gửi.',time:Date.now()-1000*60*55}]},
+  {id:'c3',with:'Nhóm Du lịch cùng nhau',isGroup:true,members:['Thu Hằng','Phương Linh','Minh Anh'],unread:2,msgs:[
+   {id:'mg6',from:'Thu Hằng',text:'Mọi người xem homestay mình gửi nhé.',time:Date.now()-1000*60*40},
+   {id:'mg7',from:'Phương Linh',text:'Mình thấy ổn đó.',time:Date.now()-1000*60*35}]}],
  events:[
   {id:'e1',title:'Cà phê cuối tuần',date:'2026-12-06',place:'Quán cà phê góc phố',going:12,interested:5,myRsvp:'',demo:true},
   {id:'e2',title:'Đi Đà Lạt 2 ngày 1 đêm',date:'2026-12-19',place:'Đà Lạt',going:8,interested:14,myRsvp:'',demo:true}],
@@ -269,6 +298,19 @@ try{S=JSON.parse(localStorage.getItem(KEY))||seed();}catch(e){S=seed();}
 if(!Array.isArray(S.accounts))S.accounts=[];
 if(!Array.isArray(S.pending))S.pending=[];
 if(!('currentUserId' in S))S.currentUserId=null;
+// Migration for chat data saved before group chat / timestamps / unread were added
+if(!Array.isArray(S.chats))S.chats=[];
+S.chats.forEach(c=>{
+ if(!Array.isArray(c.msgs))c.msgs=[];
+ if(typeof c.unread!=='number')c.unread=0;
+ if(!Array.isArray(c.members))c.members=c.isGroup?[]:[c.with];
+ if(typeof c.isGroup!=='boolean')c.isGroup=false;
+ c.msgs.forEach((m,mi)=>{
+  if(!m.id)m.id=uid('mg');
+  if(!m.time)m.time=Date.now()-(c.msgs.length-mi)*60000;
+  if(!m.photo)m.photo='';
+ });
+});
 function save(){localStorage.setItem(KEY,JSON.stringify(S));}
 
 /* ĐĂNG KÝ / ĐĂNG NHẬP — mật khẩu chỉ lưu dạng băm SHA-256, không lưu mật khẩu gốc */
@@ -351,14 +393,17 @@ function memberName(id){const m=S.members.find(x=>x.id===id);return m?m.name:'B�
 function groupName(id){const g=S.groups.find(x=>x.id===id);return g?g.name:'';}
 function initials(n){return (n||'B').trim().charAt(0).toUpperCase();}
 
-let currentView='feed', openChatId=null, photoData='';
+let currentView='feed', openChatId=null, photoData='', chatPhotoData='';
+function fmtTime(ts){if(!ts)return '';const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function lastChatTime(c){const last=c.msgs[c.msgs.length-1];return last&&last.time?last.time:0;}
 
 function renderNav(){
  const unread=S.notifs.filter(n=>!n.read).length;
+ const chatUnread=S.chats.filter(c=>c.unread>0).length;
  document.getElementById('notifBadge').textContent=unread;
- document.getElementById('sideNav').innerHTML=NAV.map(([v,ic,lb])=>`<button class="${currentView===v?'active':''}" onclick="showView('${v}')">${ic} ${lb}${v==='notif'&&unread?`<span class="badge n">${unread}</span>`:''}</button>`).join('')+
+ document.getElementById('sideNav').innerHTML=NAV.map(([v,ic,lb])=>`<button class="${currentView===v?'active':''}" onclick="showView('${v}')">${ic} ${lb}${v==='notif'&&unread?`<span class="badge n">${unread}</span>`:''}${v==='chat'&&chatUnread?`<span class="badge n">${chatUnread}</span>`:''}</button>`).join('')+
  `<div class="me"><b>${esc(S.myName)}</b><p>${esc(S.groupName)} · ${S.members.length} thành viên</p></div>`;
- document.getElementById('bottomNav').innerHTML=NAV.map(([v,ic,lb])=>`<button class="${currentView===v?'active':''}" onclick="showView('${v}')"><span class="ic">${ic}</span>${lb}</button>`).join('');
+ document.getElementById('bottomNav').innerHTML=NAV.map(([v,ic,lb])=>`<button class="${currentView===v?'active':''}" onclick="showView('${v}')"><span class="ic">${ic}</span>${lb}${v==='chat'&&chatUnread?` <span class="badge">${chatUnread}</span>`:''}</button>`).join('');
  document.getElementById('groupTitle').firstChild.textContent=S.groupName+' ';
  document.getElementById('meName').textContent=S.myName;
  document.getElementById('meAvatar').textContent=initials(S.myName);
@@ -426,16 +471,77 @@ function addGroup(){const n=document.getElementById('newGroupName').value.trim()
 function toggleGroup(id){const g=S.groups.find(x=>x.id===id);const i=g.members.indexOf('me');if(i>=0)g.members.splice(i,1);else g.members.push('me');save();renderGroups();}
 function filterByGroup(id){showView('feed');document.getElementById('feedFilter').value=id;renderFeed();}
 
-/* TRÒ CHUYỆN */
+/* TRÒ CHUYỆN — nhóm chat, gửi ảnh, giờ gửi, chưa đọc, tìm kiếm, xóa */
 function renderChats(){
- document.getElementById('chatList').innerHTML=S.chats.map(c=>{const last=c.msgs[c.msgs.length-1];return`
- <div class="list-item" style="cursor:pointer" onclick="openChat('${c.id}')"><div class="avatar">${initials(c.with)}</div><div><b>${esc(c.with)}</b><p class="muted">${last?esc(last.from+': '+last.text):''}</p></div></div>`;}).join('');
+ const q=((document.getElementById('chatSearch')||{}).value||'').toLowerCase();
+ const sorted=[...S.chats].sort((a,b)=>lastChatTime(b)-lastChatTime(a));
+ const list=sorted.filter(c=>!q||c.with.toLowerCase().includes(q)||(c.members||[]).some(m=>m.toLowerCase().includes(q)));
+ document.getElementById('chatList').innerHTML=list.length?list.map(c=>{const last=c.msgs[c.msgs.length-1];
+  const preview=!last?'':(last.photo&&!last.text?'📷 Ảnh':(last.photo?'📷 '+last.text:last.text));
+  return`
+ <div class="list-item" style="cursor:pointer" onclick="openChat('${c.id}')"><div class="avatar">${initials(c.with)}</div>
+ <div style="flex:1;min-width:0"><b class="${c.unread>0?'chat-row-unread':''}">${esc(c.with)}${c.isGroup?' <span class="chip">👥 Nhóm chat</span>':''}</b>
+ <p class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last?esc(last.from+': '+preview):''}</p></div>
+ ${last?`<span class="muted" style="flex:none">${fmtTime(last.time)}</span>`:''}
+ ${c.unread>0?`<span class="badge" style="flex:none">${c.unread}</span>`:''}
+ <button class="chat-del" title="Xóa cuộc trò chuyện" onclick="event.stopPropagation();deleteChat('${c.id}')">×</button></div>`;}).join(''):'<p class="muted">Không tìm thấy cuộc trò chuyện nào.</p>';
 }
-function openChat(id){openChatId=id;const c=S.chats.find(x=>x.id===id);document.getElementById('chatBox').classList.remove('hidden');document.getElementById('chatWith').textContent=c.with;renderChatMsgs();}
+function openChat(id){
+ openChatId=id;const c=S.chats.find(x=>x.id===id);if(!c)return;
+ if(c.unread>0){c.unread=0;save();renderNav();}
+ document.getElementById('chatBox').classList.remove('hidden');
+ document.getElementById('chatWith').textContent=c.with+(c.isGroup?` (${(c.members||[]).length+1} thành viên)`:'');
+ renderChatMsgs();renderChats();
+}
 function closeChat(){openChatId=null;document.getElementById('chatBox').classList.add('hidden');}
 function renderChatMsgs(){const c=S.chats.find(x=>x.id===openChatId);if(!c)return;
- document.getElementById('chatMessages').innerHTML=c.msgs.map(m=>`<div class="msg ${m.from===S.myName||m.from==='Bạn'?'mine':'theirs'}"><b style="font-size:12px">${esc(m.from)}</b><br>${esc(m.text)}</div>`).join('');}
-function sendChat(){const inp=document.getElementById('chatInput');const t=inp.value.trim();if(!t||!openChatId)return;S.chats.find(x=>x.id===openChatId).msgs.push({from:S.myName,text:t});inp.value='';save();renderChatMsgs();}
+ document.getElementById('chatMessages').innerHTML=c.msgs.length?c.msgs.map(m=>{
+  const mine=m.from===S.myName||m.from==='Bạn';
+  const showSender=c.isGroup||!mine;
+  return`<div class="msg ${mine?'mine':'theirs'}">${mine?`<button class="del-msg" title="Xóa tin nhắn của bạn" onclick="deleteChatMessage('${m.id}')">×</button>`:''}${showSender?`<b style="font-size:12px">${esc(m.from)}</b><br>`:''}${m.text?esc(m.text):''}${m.photo?`<img src="${m.photo}" alt="Ảnh trong tin nhắn">`:''}<span class="time">${fmtTime(m.time)}</span></div>`;}).join(''):'<p class="muted">Chưa có tin nhắn nào. Hãy nhắn tin đầu tiên nhé!</p>';
+ const box=document.getElementById('chatMessages');box.scrollTop=box.scrollHeight;
+}
+function sendChat(){
+ const inp=document.getElementById('chatInput');const t=inp.value.trim();
+ if((!t&&!chatPhotoData)||!openChatId)return;
+ const c=S.chats.find(x=>x.id===openChatId);if(!c)return;
+ c.msgs.push({id:uid('mg'),from:S.myName,text:t,photo:chatPhotoData||'',time:Date.now()});
+ inp.value='';chatPhotoData='';document.getElementById('chatPhoto').value='';document.getElementById('chatPhotoName').textContent='';
+ save();renderChatMsgs();renderChats();renderNav();
+}
+function sendChatPhoto(file){
+ if(!file)return;
+ if(file.size>1500000){alert('Ảnh hơi lớn, hãy chọn ảnh dưới 1,5MB để lưu được trong trình duyệt.');document.getElementById('chatPhoto').value='';return;}
+ const r=new FileReader();r.onload=()=>{chatPhotoData=r.result;document.getElementById('chatPhotoName').textContent='Đã chọn ảnh: '+file.name+' — bấm Gửi để gửi ảnh.';};r.readAsDataURL(file);
+}
+document.getElementById('chatPhoto').addEventListener('change',e=>sendChatPhoto(e.target.files[0]));
+function showGroupChatForm(){
+ const form=document.getElementById('groupChatForm');
+ form.classList.remove('hidden');
+ document.getElementById('groupChatMembers').innerHTML=S.members.map(m=>`<label style="display:block;font-weight:500;margin:4px 0"><input type="checkbox" class="groupChatMember" value="${esc(m.name)}" style="width:auto;margin-right:6px">${esc(m.name)} <span class="muted">(${esc(m.role||'Thành viên')})</span></label>`).join('')||'<p class="muted">Chưa có thành viên nào.</p>';
+}
+function createGroupChat(){
+ const name=document.getElementById('groupChatName').value.trim()||'Nhóm chat mới';
+ const picked=[...document.querySelectorAll('.groupChatMember:checked')].map(x=>x.value);
+ if(picked.length<2){alert('Hãy chọn ít nhất 2 thành viên để tạo nhóm chat.');return;}
+ const c={id:uid('c'),with:name,isGroup:true,members:picked,unread:0,msgs:[{id:uid('mg'),from:S.myName,text:'👋 Chào mọi người! Nhóm chat đã được tạo.',photo:'',time:Date.now()}]};
+ S.chats.push(c);save();
+ document.getElementById('groupChatForm').classList.add('hidden');
+ document.getElementById('groupChatName').value='';
+ renderChats();renderNav();openChat(c.id);
+}
+function deleteChat(id){
+ if(!confirm('Xóa cuộc trò chuyện này? Tin nhắn trong đó cũng sẽ bị xóa.'))return;
+ S.chats=S.chats.filter(x=>x.id!==id);
+ if(openChatId===id)closeChat();
+ save();renderChats();renderNav();
+}
+function deleteChatMessage(msgId){
+ const c=S.chats.find(x=>x.id===openChatId);if(!c)return;
+ const m=c.msgs.find(x=>x.id===msgId);if(!m)return;
+ if(!(m.from===S.myName||m.from==='Bạn')){alert('Bạn chỉ xóa được tin nhắn của chính mình.');return;}
+ c.msgs=c.msgs.filter(x=>x.id!==msgId);save();renderChatMsgs();renderChats();
+}
 
 /* SỰ KIỆN */
 function renderEvents(){
@@ -486,7 +592,7 @@ function renderMembers(){
 function addMember(){const n=document.getElementById('newMemberName').value.trim();if(!n){alert('Hãy nhập tên thành viên.');return;}
  S.members.push({id:uid('m'),name:n,role:document.getElementById('newMemberRole').value.trim()||'Thành viên',demo:false});
  document.getElementById('newMemberName').value='';document.getElementById('newMemberRole').value='';save();renderMembers();renderNav();}
-function startChat(name){let c=S.chats.find(x=>x.with===name);if(!c){c={id:uid('c'),with:name,msgs:[{from:name,text:'Chào bạn!'}]};S.chats.unshift(c);save();}showView('chat');openChat(c.id);}
+function startChat(name){let c=S.chats.find(x=>x.with===name&&!x.isGroup);if(!c){c={id:uid('c'),with:name,isGroup:false,members:[name],unread:1,msgs:[{id:uid('mg'),from:name,text:'Chào bạn!',photo:'',time:Date.now()}]};S.chats.unshift(c);save();}showView('chat');openChat(c.id);}
 
 /* CÀI ĐẶT */
 function saveSettings(){S.groupName=document.getElementById('setGroupName').value.trim()||S.groupName;S.myName=document.getElementById('setMyName').value.trim()||S.myName;const u=currentUser();if(u)u.name=S.myName;save();renderNav();alert('Đã lưu cài đặt.');}
