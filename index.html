@@ -174,9 +174,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
 
     <!-- TRÒ CHUYỆN -->
     <section id="view-chat" class="hidden">
-      <div class="card"><h2>Trò chuyện</h2><p class="muted">Tin nhắn lưu trên trình duyệt này (localStorage). Mở một cuộc trò chuyện để đánh dấu đã đọc.</p>
+      <div class="card"><h2>Trò chuyện</h2><p class="muted" id="chatDesc">Tin nhắn lưu trên trình duyệt này (localStorage). Mở một cuộc trò chuyện để đánh dấu đã đọc.</p>
         <p id="rtStatus" style="margin-top:8px"><span style="display:inline-block;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700">Realtime: Chưa bật — chat chỉ lưu trên máy này</span></p>
-        <p class="muted" style="margin-top:6px">Muốn hai máy khác nhau chat với nhau trực tiếp, bật chat realtime theo hướng dẫn trong <a href="#" onclick="showView('settings');document.getElementById('rtHelp').scrollIntoView();return false;">Cài đặt → Bật chat realtime</a>.</p>
+        <p class="muted" id="rtHelpLine" style="margin-top:6px">Muốn hai máy khác nhau chat với nhau trực tiếp, bật chat realtime theo hướng dẫn trong <a href="#" onclick="showView('settings');document.getElementById('rtHelp').scrollIntoView();return false;">Cài đặt → Bật chat realtime</a>.</p>
         <input id="chatSearch" type="text" placeholder="Tìm cuộc trò chuyện theo tên…" oninput="renderChats()">
         <div class="row" style="margin-top:6px"><button class="btn small" onclick="showGroupChatForm()">👥 Tạo nhóm chat</button></div>
       </div>
@@ -350,6 +350,13 @@ function updateRtStatus(){
     :'<span style="display:inline-block;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700">Realtime: Chưa bật — chat chỉ lưu trên máy này</span>';
   const el2=document.getElementById('rtStatusSettings');
   if(el2)el2.textContent=on?'Đang bật — chat đồng bộ giữa các máy.':'Chưa bật — chat chỉ lưu trên máy này.';
+  const desc=document.getElementById('chatDesc');
+  if(desc)desc.textContent=on?'Tin nhắn đồng bộ giữa các máy qua Firebase Realtime. Mở một cuộc trò chuyện để đánh dấu đã đọc.':'Tin nhắn lưu trên trình duyệt này (localStorage). Mở một cuộc trò chuyện để đánh dấu đã đọc.';
+  const help=document.getElementById('rtHelpLine');
+  if(help){
+    if(on){help.textContent='Chat realtime đang bật — tin nhắn gửi từ máy khác sẽ hiện trực tiếp, không cần tải lại trang.';}
+    else{help.innerHTML='Muốn hai máy khác nhau chat với nhau trực tiếp, bật chat realtime theo hướng dẫn trong <a href="#" onclick="showView(\'settings\');document.getElementById(\'rtHelp\').scrollIntoView();return false;">Cài đặt → Bật chat realtime</a>.';}
+  }
 }
 function initFirebase(){
   try{
