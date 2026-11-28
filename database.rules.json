@@ -1,0 +1,1 @@
+{"rules":{"$other":{".read":false,".write":false},"chats":{"$chatId":{"messages":{".read":"auth != null",".write":"auth != null"},"meta":{".read":"auth != null",".write":"auth != null"}}}}}

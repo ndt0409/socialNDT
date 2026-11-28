@@ -6,6 +6,12 @@
 <title>Mạng Xã Hội Nội Bộ — Nhóm Bạn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Firebase cho chat realtime (tùy chọn). Nếu CDN bị chặn hoặc chưa cấu hình,
+     app vẫn chạy chế độ local bình thường — xem firebase-config.js -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--coral:#ff6b57;--coral-d:#e8503a;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#fff7f5;--card:#fff;--soft:#fff1ee}
@@ -169,6 +175,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
     <!-- TRÒ CHUYỆN -->
     <section id="view-chat" class="hidden">
       <div class="card"><h2>Trò chuyện</h2><p class="muted">Tin nhắn lưu trên trình duyệt này (localStorage). Mở một cuộc trò chuyện để đánh dấu đã đọc.</p>
+        <p id="rtStatus" style="margin-top:8px"><span style="display:inline-block;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700">Realtime: Chưa bật — chat chỉ lưu trên máy này</span></p>
+        <p class="muted" style="margin-top:6px">Muốn hai máy khác nhau chat với nhau trực tiếp, bật chat realtime theo hướng dẫn trong <a href="#" onclick="showView('settings');document.getElementById('rtHelp').scrollIntoView();return false;">Cài đặt → Bật chat realtime</a>.</p>
         <input id="chatSearch" type="text" placeholder="Tìm cuộc trò chuyện theo tên…" oninput="renderChats()">
         <div class="row" style="margin-top:6px"><button class="btn small" onclick="showGroupChatForm()">👥 Tạo nhóm chat</button></div>
       </div>
@@ -242,6 +250,17 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
         <p class="muted">Mọi dữ liệu lưu trong trình duyệt này (localStorage). Nút dưới sẽ xóa hết và tạo lại dữ liệu demo ban đầu.</p>
         <button class="btn danger" onclick="resetDemo()">Khôi phục dữ liệu demo</button>
       </div>
+      <div class="card" id="rtHelp"><h2>Bật chat realtime (Firebase)</h2>
+        <p class="muted">Chưa bật thì chat vẫn chạy, nhưng chỉ lưu trên máy này. Muốn hai máy khác nhau chat với nhau trực tiếp, làm 5 bước sau (miễn phí, xem chi tiết trong README.md):</p>
+        <ol style="margin:8px 0 8px 20px;font-size:14px;line-height:1.7">
+          <li>Tạo dự án Firebase mới tại console.firebase.google.com.</li>
+          <li>Bật <b>Authentication → Anonymous</b> (đăng nhập ẩn danh).</li>
+          <li>Tạo <b>Realtime Database</b> (chế độ Locked), rồi dán nội dung tệp <b>database.rules.json</b> trong repo vào tab Rules và bấm Publish.</li>
+          <li>Tạo Web app trong Project settings, copy cấu hình vào <b>firebase-config.js</b> (thay các chỗ DÁN_...).</li>
+          <li>Đẩy lên GitHub, đợi GitHub Pages cập nhật vài phút, mở lại web — mục Trò chuyện sẽ hiện <b>“Realtime: Đang bật”</b>.</li>
+        </ol>
+        <p class="muted">Trạng thái hiện tại: <span id="rtStatusSettings">Chưa bật</span>. Khóa trong firebase-config.js hiện công khai là bình thường với ứng dụng web — bảo mật thật nằm ở Database Rules, không phải giấu khóa. Chat này không mã hóa đầu-cuối.</p>
+      </div>
       <div class="card"><h2>Về bản này</h2><p class="muted">Bản tĩnh chạy bằng 1 tệp index.html, không cần máy chủ. Bản đầy đủ trong Muse lưu dữ liệu phía máy chủ, còn bản GitHub này lưu cục bộ trên trình duyệt.</p></div>
     </section>
   </main>
@@ -312,6 +331,68 @@ S.chats.forEach(c=>{
  });
 });
 function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+
+/* FIREBASE REALTIME CHO CHAT — tùy chọn, không bắt buộc.
+   - Chưa cấu hình (firebase-config.js còn chỗ DÁN_...) hoặc CDN bị chặn:
+     fbOn=false, chat chạy đúng như cũ bằng localStorage, không lỗi.
+   - Đã cấu hình: đăng nhập ẩn danh (Firebase Auth anonymous), tin nhắn
+     ghi vào Realtime Database dưới chats/{chatId}/messages, các máy khác
+     nghe bằng onChildAdded nên tin nhắn hiện trực tiếp không cần tải lại.
+     Đăng nhập/đăng ký tài khoản local vẫn giữ nguyên — tên hiển thị trong
+     tin nhắn là tên tài khoản local đang đăng nhập, KHÔNG thay bằng
+     Firebase Auth email/password. localStorage vẫn là bộ nhớ đệm. */
+let fbOn=false, fbDb=null, fbActiveRef=null, fbActiveChatId=null;
+function updateRtStatus(){
+  const on=fbOn;
+  const el=document.getElementById('rtStatus');
+  if(el)el.innerHTML=on
+    ?'<span style="display:inline-block;background:#dcfce7;color:#166534;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700">Realtime: Đang bật</span>'
+    :'<span style="display:inline-block;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700">Realtime: Chưa bật — chat chỉ lưu trên máy này</span>';
+  const el2=document.getElementById('rtStatusSettings');
+  if(el2)el2.textContent=on?'Đang bật — chat đồng bộ giữa các máy.':'Chưa bật — chat chỉ lưu trên máy này.';
+}
+function initFirebase(){
+  try{
+    if(typeof window.FIREBASE_CONFIG==='undefined')return false;
+    const cfg=window.FIREBASE_CONFIG;
+    if(!cfg||!cfg.apiKey||String(cfg.apiKey).indexOf('DÁN_')!==-1)return false;
+    if(typeof firebase==='undefined'||!firebase.apps)return false;
+    if(!firebase.apps.length)firebase.initializeApp(cfg);
+    fbDb=firebase.database();
+    // Đăng nhập ẩn danh — chỉ để Realtime Database Rules (auth != null)
+    // biết đây là một người dùng thật, không dùng để thay tài khoản local.
+    firebase.auth().signInAnonymously().then(function(){
+      fbOn=true;updateRtStatus();
+    }).catch(function(e){console.warn('Firebase anonymous sign-in thất bại, chat chạy chế độ local:',e);fbOn=false;updateRtStatus();});
+    return true;
+  }catch(e){console.warn('Không bật được Firebase, chat chạy chế độ local:',e);fbOn=false;return false;}
+}
+function detachFbListener(){
+  if(fbActiveRef){try{fbActiveRef.off();}catch(e){} fbActiveRef=null;fbActiveChatId=null;}
+}
+function attachFbListener(chatId){
+  if(!fbOn||!fbDb)return;
+  detachFbListener();
+  const ref=fbDb.ref('chats/'+chatId+'/messages');
+  fbActiveRef=ref;fbActiveChatId=chatId;
+  // Nghe tin nhắn mới theo kiểu onChildAdded (compat: ref.on('child_added')):
+  // tin từ máy khác hiện trực tiếp, không cần tải lại trang.
+  ref.on('child_added',function(snap){
+    const v=snap.val();if(!v)return;
+    const c=S.chats.find(function(x){return x.id===chatId;});if(!c)return;
+    const msg={id:snap.key,from:v.from||'Bạn',text:v.text||'',photo:v.photo||'',time:v.time||Date.now()};
+    if(c.msgs.some(function(m){return m.id===msg.id;}))return; // tránh trùng với tin vừa gửi (đã thêm local bằng đúng key này)
+    c.msgs.push(msg);c.msgs.sort(function(a,b){return (a.time||0)-(b.time||0);});
+    if(openChatId!==chatId)c.unread=(c.unread||0)+1;
+    save();
+    if(currentView==='chat'){renderChats();renderNav();if(openChatId===chatId)renderChatMsgs();}
+  });
+  ref.on('child_removed',function(snap){
+    const c=S.chats.find(function(x){return x.id===chatId;});if(!c)return;
+    c.msgs=c.msgs.filter(function(m){return m.id!==snap.key;});save();
+    if(openChatId===chatId)renderChatMsgs();if(currentView==='chat')renderChats();
+  });
+}
 
 /* ĐĂNG KÝ / ĐĂNG NHẬP — mật khẩu chỉ lưu dạng băm SHA-256, không lưu mật khẩu gốc */
 async function hashPassword(pw){
@@ -488,12 +569,13 @@ function renderChats(){
 }
 function openChat(id){
  openChatId=id;const c=S.chats.find(x=>x.id===id);if(!c)return;
+ attachFbListener(id); // mở chat nào thì nghe realtime chat đó, đóng/mở chat khác thì detach cái cũ
  if(c.unread>0){c.unread=0;save();renderNav();}
  document.getElementById('chatBox').classList.remove('hidden');
  document.getElementById('chatWith').textContent=c.with+(c.isGroup?` (${(c.members||[]).length+1} thành viên)`:'');
  renderChatMsgs();renderChats();
 }
-function closeChat(){openChatId=null;document.getElementById('chatBox').classList.add('hidden');}
+function closeChat(){detachFbListener();openChatId=null;document.getElementById('chatBox').classList.add('hidden');}
 function renderChatMsgs(){const c=S.chats.find(x=>x.id===openChatId);if(!c)return;
  document.getElementById('chatMessages').innerHTML=c.msgs.length?c.msgs.map(m=>{
   const mine=m.from===S.myName||m.from==='Bạn';
@@ -505,7 +587,18 @@ function sendChat(){
  const inp=document.getElementById('chatInput');const t=inp.value.trim();
  if((!t&&!chatPhotoData)||!openChatId)return;
  const c=S.chats.find(x=>x.id===openChatId);if(!c)return;
- c.msgs.push({id:uid('mg'),from:S.myName,text:t,photo:chatPhotoData||'',time:Date.now()});
+ const msgData={from:S.myName,text:t,photo:chatPhotoData||'',time:Date.now()};
+ if(fbOn&&fbDb){
+  // Realtime bật: ghi lên Realtime Database, lấy key Firebase làm id để
+  // listener child_added sau đó không thêm trùng. localStorage là bộ nhớ đệm.
+  try{
+   const newRef=fbDb.ref('chats/'+openChatId+'/messages').push();
+   newRef.set(msgData).catch(function(e){console.warn('Ghi tin nhắn lên Firebase thất bại, chỉ lưu local:',e);});
+   c.msgs.push({id:newRef.key,from:msgData.from,text:msgData.text,photo:msgData.photo,time:msgData.time});
+  }catch(e){c.msgs.push({id:uid('mg'),from:msgData.from,text:msgData.text,photo:msgData.photo,time:msgData.time});}
+ }else{
+  c.msgs.push({id:uid('mg'),from:msgData.from,text:msgData.text,photo:msgData.photo,time:msgData.time});
+ }
  inp.value='';chatPhotoData='';document.getElementById('chatPhoto').value='';document.getElementById('chatPhotoName').textContent='';
  save();renderChatMsgs();renderChats();renderNav();
 }
@@ -532,6 +625,7 @@ function createGroupChat(){
 }
 function deleteChat(id){
  if(!confirm('Xóa cuộc trò chuyện này? Tin nhắn trong đó cũng sẽ bị xóa.'))return;
+ if(fbOn&&fbDb){try{fbDb.ref('chats/'+id).remove();}catch(e){}}
  S.chats=S.chats.filter(x=>x.id!==id);
  if(openChatId===id)closeChat();
  save();renderChats();renderNav();
@@ -541,6 +635,7 @@ function deleteChatMessage(msgId){
  const m=c.msgs.find(x=>x.id===msgId);if(!m)return;
  if(!(m.from===S.myName||m.from==='Bạn')){alert('Bạn chỉ xóa được tin nhắn của chính mình.');return;}
  c.msgs=c.msgs.filter(x=>x.id!==msgId);save();renderChatMsgs();renderChats();
+ if(fbOn&&fbDb&&typeof msgId==='string'&&msgId.charAt(0)==='-'){try{fbDb.ref('chats/'+openChatId+'/messages/'+msgId).remove();}catch(e){}}
 }
 
 /* SỰ KIỆN */
@@ -598,6 +693,7 @@ function startChat(name){let c=S.chats.find(x=>x.with===name&&!x.isGroup);if(!c)
 function saveSettings(){S.groupName=document.getElementById('setGroupName').value.trim()||S.groupName;S.myName=document.getElementById('setMyName').value.trim()||S.myName;const u=currentUser();if(u)u.name=S.myName;save();renderNav();alert('Đã lưu cài đặt.');}
 function resetDemo(){if(!confirm('Xóa hết dữ liệu hiện tại (kể cả tài khoản đã đăng ký) và khôi phục dữ liệu demo?'))return;localStorage.removeItem(KEY);S=seed();save();renderAuth();switchAuthTab('login');showView('feed');}
 
+initFirebase();updateRtStatus();
 renderAuth();renderFeed();
 </script>
 </body>

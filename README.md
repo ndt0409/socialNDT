@@ -1,7 +1,7 @@
 # Mạng Xã Hội Nội Bộ — Nhóm Bạn
 
 Mạng xã hội nội bộ cho nhóm bạn ~100 người, bản đầu tiên.
-Đây là bản web tĩnh, chạy bằng 1 tệp duy nhất `index.html`, không cần máy chủ, không cần cài đặt.
+Đây là bản web tĩnh, chạy bằng `index.html`, không cần máy chủ, không cần cài đặt. Các tệp `firebase-config.js` và `database.rules.json` chỉ dùng khi bật chat realtime (xem mục “Backend chat realtime (Firebase)” bên dưới) — chưa cấu hình thì web vẫn chạy bình thường.
 
 ## Đăng ký / Đăng nhập
 
@@ -15,6 +15,29 @@ Mở `index.html` lên sẽ chỉ thấy màn hình đăng nhập / đăng ký �
 - Mật khẩu **không lưu dạng văn bản gốc** — chỉ lưu dạng băm SHA-256 (dùng `crypto.subtle`, có hàm băm dự phòng khi mở bằng `file://` mà trình duyệt không hỗ trợ).
 
 **Lưu ý quan trọng:** đây vẫn là bản tĩnh demo, tài khoản lưu cục bộ trên trình duyệt (localStorage). Mật khẩu được băm nhưng đây **không phải bảo mật cấp máy chủ** — không dùng làm hệ thống đăng nhập thật cho dữ liệu nhạy cảm. Bản đầy đủ trong Muse lưu dữ liệu phía máy chủ.
+
+## Backend chat realtime (Firebase)
+
+Mặc định, chat ở bản tĩnh này chỉ lưu trên từng trình duyệt. Muốn hai máy khác nhau chat với nhau trực tiếp (tin nhắn hiện ngay không cần tải lại trang), cần bật backend Firebase Realtime Database — gói miễn phí Spark là đủ cho nhóm ~100 người nhắn tin.
+
+**5 bước bật (làm 1 lần):**
+
+1. **Tạo dự án Firebase:** vào https://console.firebase.google.com → Add project → đặt tên, ví dụ `socialNDT` → tắt Google Analytics nếu không cần → Create project.
+2. **Bật đăng nhập ẩn danh:** trong dự án, vào Build → Authentication → Get started → tab Sign-in method → bật **Anonymous** → Save. (Chỉ bật Anonymous — không cần Email/Password. Đăng nhập / đăng ký tài khoản của nhóm trong web vẫn giữ nguyên như cũ, Firebase ẩn danh chỉ để Database Rules nhận biết người dùng.)
+3. **Tạo Realtime Database:** vào Build → Realtime Database → Create Database → chọn vị trí, nên chọn `asia-southeast1` (Singapore, gần Việt Nam nhất) → Start in **locked mode** → Create. Sau đó vào tab **Rules**, xóa hết nội dung mặc định, dán toàn bộ nội dung tệp `database.rules.json` trong repo này vào, bấm **Publish**. Quy tắc này chỉ cho phép người đã đăng nhập ẩn danh đọc/ghi tin nhắn trong `/chats/{chatId}/messages` và `/chats/{chatId}/meta`; mọi đường dẫn khác đều bị từ chối mặc định.
+4. **Lấy cấu hình web app và điền vào `firebase-config.js`:** vào Project settings (biểu tượng bánh răng) → Your apps → bấm biểu tượng Web `</>` → đặt tên app, bấm Register app. Firebase hiện đoạn `firebaseConfig` — copy đúng từng giá trị vào `firebase-config.js`, thay các chỗ `DÁN_...`:
+   - `apiKey` — khóa web API
+   - `authDomain` — dạng `<project-id>.firebaseapp.com`
+   - `databaseURL` — link Realtime Database, dạng `https://<project-id>-default-rtdb.asia-southeast1.firebasedatabase.app` (phải khớp đúng vùng đã chọn ở bước 3)
+   - `projectId` — ID dự án
+   - `storageBucket` — dạng `<project-id>.appspot.com`
+   - `messagingSenderId` — dãy số Sender ID
+   - `appId` — dạng `1:<sender-id>:web:<mã>`
+5. **Đẩy lên GitHub:** commit `firebase-config.js` (đã điền), `database.rules.json` và `index.html` đã cập nhật lên nhánh `main`, đợi GitHub Pages cập nhật vài phút, mở lại web. Mục **Trò chuyện** sẽ hiện **“Realtime: Đang bật”** (xanh lá). Nếu vẫn hiện “Chưa bật”, kiểm tra lại: đã điền hết các chỗ `DÁN_...` chưa, `databaseURL` có đúng vùng không, và Rules đã Publish chưa.
+
+**Gói miễn phí có đủ không?** Gói Spark (miễn phí) của Realtime Database cho 1 GB dữ liệu lưu trữ, 10 GB tải xuống/tháng và 100 kết nối đồng thời — với nhóm ~100 người chỉ nhắn tin văn bản và ảnh nhỏ (ảnh trong chat vẫn giới hạn 1,5 MB như trước, lưu dưới dạng data URL trong tin nhắn) thì đủ dùng. Nếu sau này vượt giới hạn, Firebase sẽ báo trong Console và bạn mới cần cân nhắc gói trả phí Blaze.
+
+**Cảnh báo thật:** các khóa trong `firebase-config.js` hiện công khai trong code web là **bình thường theo thiết kế của Firebase** cho ứng dụng web — bảo mật thật nằm ở **Database Rules + Anonymous Auth**, không nằm ở việc giấu khóa. Tuyệt đối không dán khóa Service Account / Admin SDK (tệp .json bí mật) vào đây. Và chat này **không mã hóa đầu-cuối** — tin nhắn lưu dạng chữ thường trong Realtime Database của dự án bạn, chỉ những ai đăng nhập ẩn danh qua web này mới đọc được theo Rules, nhưng Google/Firebase vẫn thấy nội dung.
 
 ## Cách chạy
 
@@ -32,7 +55,7 @@ Mở tệp `index.html` bằng trình duyệt (Chrome, Edge, Firefox, Safari) tr
 - **Đăng ký / Đăng nhập:** tài khoản đầu tiên là Quản trị viên, các tài khoản sau chờ duyệt. Mật khẩu lưu dạng băm SHA-256, không lưu văn bản gốc.
 - **Bảng tin:** đăng bài viết, thêm ảnh, thích, bình luận, xóa bài của mình. Có sẵn 3 bài demo, ghi rõ `DEMO`.
 - **Nhóm:** 3 nhóm demo, tạo nhóm mới, tham gia / rời nhóm, lọc bảng tin theo nhóm.
-- **Trò chuyện:** nhắn 1-1 và nhóm chat (nút **Tạo nhóm chat**, chọn tên nhóm + ít nhất 2 thành viên, tin nhắn nhóm hiện tên người gửi), gửi ảnh trong tin nhắn (tối đa 1,5MB), mỗi tin nhắn hiện giờ gửi (HH:MM), hội thoại sắp xếp theo tin nhắn mới nhất, tin nhắn chưa đọc có huy hiệu đếm (cả ở menu Trò chuyện), tìm kiếm hội thoại theo tên, xóa cuộc trò chuyện và xóa tin nhắn của chính mình. Enter để gửi.
+- **Trò chuyện:** nhắn 1-1 và nhóm chat (nút **Tạo nhóm chat**, chọn tên nhóm + ít nhất 2 thành viên, tin nhắn nhóm hiện tên người gửi), gửi ảnh trong tin nhắn (tối đa 1,5MB), mỗi tin nhắn hiện giờ gửi (HH:MM), hội thoại sắp xếp theo tin nhắn mới nhất, tin nhắn chưa đọc có huy hiệu đếm (cả ở menu Trò chuyện), tìm kiếm hội thoại theo tên, xóa cuộc trò chuyện và xóa tin nhắn của chính mình. Enter để gửi. **Chat realtime:** sau khi bật Firebase theo mục “Backend chat realtime (Firebase)” ở trên, tin nhắn đồng bộ giữa các máy và hiện ngay không cần tải lại, mục Trò chuyện hiện “Realtime: Đang bật”.
 - **Sự kiện:** xem sự kiện, tạo sự kiện mới, RSVP **Sẽ đi / Quan tâm**, số lượng cập nhật ngay.
 - **Tài liệu:** thêm tài liệu bằng tên + link, hoặc tải tệp lên (chỉ lưu tên và dung lượng, không lưu nội dung tệp).
 - **Thông báo:** xem thông báo, đánh dấu đã đọc tất cả, huy hiệu chưa đọc tự xóa khi đã đọc hết.
@@ -45,7 +68,7 @@ Giao diện tiếng Việt, màu cam san hô, dùng font Be Vietnam Pro (có fon
 
 Bản tĩnh này lưu dữ liệu **cục bộ trên trình duyệt** (localStorage): tài khoản, bài viết, tin nhắn, sự kiện, tài liệu, thành viên bạn thêm chỉ thấy trên thiết bị / trình duyệt đó.
 
-**Giới hạn thật của chat ở bản tĩnh này:** tin nhắn chat cũng chỉ lưu trong localStorage của từng trình duyệt, nên hai người khác nhau dùng hai máy / hai trình duyệt khác nhau sẽ **không thấy tin nhắn của nhau** — mỗi người chỉ thấy tin nhắn của chính mình và dữ liệu demo trên máy mình. Muốn chat chung thật giữa các thành viên thì dùng **bản đầy đủ trong Muse**, nơi dữ liệu lưu phía máy chủ và mọi người thấy cùng một nội dung.
+**Giới hạn thật của chat ở bản tĩnh này:** chat realtime **chỉ hoạt động sau khi đã cấu hình Firebase** theo mục “Backend chat realtime (Firebase)” ở trên. Trước khi cấu hình xong (mục Trò chuyện còn hiện “Realtime: Chưa bật”), tin nhắn chat cũng chỉ lưu trong localStorage của từng trình duyệt, nên hai người khác nhau dùng hai máy / hai trình duyệt khác nhau sẽ **không thấy tin nhắn của nhau** — mỗi người chỉ thấy tin nhắn của chính mình và dữ liệu demo trên máy mình. Muốn chat chung thật mà không cần cấu hình gì thêm thì dùng **bản đầy đủ trong Muse**, nơi dữ liệu lưu phía máy chủ và mọi người thấy cùng một nội dung.
 
 Bản đầy đủ trong Muse lưu dữ liệu phía máy chủ, nên mọi người trong nhóm sẽ thấy cùng một nội dung. Bản GitHub này dùng để giữ code, chạy thử và cập nhật tính năng dần.
 
