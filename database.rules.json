@@ -1,1 +1,38 @@
-{"rules":{"$other":{".read":false,".write":false},"chats":{"$chatId":{"messages":{".read":"auth != null",".write":"auth != null"},"meta":{".read":"auth != null",".write":"auth != null"}}}}}
+{
+  "rules": {
+    "$other": {
+      ".read": false,
+      ".write": false
+    },
+    "accounts": {
+      "$accountId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "chats": {
+      "$chatId": {
+        "messages": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    },
+    "members": {
+      "$memberId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "pending": {
+      "$accountId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

@@ -139,7 +139,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
       <p class="muted" style="margin-top:10px">Tài khoản đầu tiên đăng ký sẽ tự động là <b>Quản trị viên</b>. Các tài khoản sau sẽ ở trạng thái <b>Chờ duyệt</b> cho tới khi quản trị viên duyệt.</p>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin-top:12px">Bản tĩnh demo: dữ liệu và tài khoản lưu cục bộ trên trình duyệt này, mật khẩu chỉ lưu dạng băm SHA-256, không phải bảo mật cấp máy chủ.</p>
+  <p class="muted" style="text-align:center;margin-top:12px">Bản tĩnh demo: dữ liệu lưu cục bộ trên trình duyệt này, mật khẩu chỉ lưu dạng băm SHA-256 có salt, không phải bảo mật cấp máy chủ. Khi bật đồng bộ Firebase, tài khoản và thành viên đồng bộ giữa các máy.</p>
 </div>
 
 <div class="layout" id="appLayout">
@@ -231,6 +231,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
     <section id="view-members" class="hidden">
       <div class="card hidden" id="pendingCard"><h2>Chờ duyệt</h2><p class="muted">Chỉ quản trị viên mới thấy mục này.</p><div id="pendingList"></div></div>
       <div class="card"><h2>Thành viên</h2>
+        <p class="muted" id="acctSyncStatus">Đồng bộ tài khoản: Chưa bật — tài khoản chỉ lưu trên máy này.</p>
         <input id="memberSearch" type="text" placeholder="Tìm theo tên…" oninput="renderMembers()">
         <input id="newMemberName" type="text" placeholder="Tên thành viên mới">
         <input id="newMemberRole" type="text" placeholder="Vai trò / ghi chú, ví dụ: Bạn thân">
@@ -251,11 +252,11 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
         <button class="btn danger" onclick="resetDemo()">Khôi phục dữ liệu demo</button>
       </div>
       <div class="card" id="rtHelp"><h2>Bật chat realtime (Firebase)</h2>
-        <p class="muted">Chưa bật thì chat vẫn chạy, nhưng chỉ lưu trên máy này. Muốn hai máy khác nhau chat với nhau trực tiếp, làm 5 bước sau (miễn phí, xem chi tiết trong README.md):</p>
+        <p class="muted">Chưa bật thì chat và tài khoản vẫn chạy, nhưng chỉ lưu trên máy này. Muốn hai máy khác nhau chat với nhau trực tiếp, và bạn đăng ký ở máy khác cũng hiện ra để quản trị viên duyệt, làm 5 bước sau (miễn phí, xem chi tiết trong README.md):</p>
         <ol style="margin:8px 0 8px 20px;font-size:14px;line-height:1.7">
           <li>Tạo dự án Firebase mới tại console.firebase.google.com.</li>
           <li>Bật <b>Authentication → Anonymous</b> (đăng nhập ẩn danh).</li>
-          <li>Tạo <b>Realtime Database</b> (chế độ Locked), rồi dán nội dung tệp <b>database.rules.json</b> trong repo vào tab Rules và bấm Publish.</li>
+          <li>Tạo <b>Realtime Database</b> (chế độ Locked), rồi dán nội dung tệp <b>database.rules.json</b> trong repo vào tab Rules và bấm Publish. <b>Quan trọng:</b> sau mỗi lần cập nhật <b>database.rules.json</b> trong repo, phải dán lại và Publish thì đồng bộ tài khoản/thành viên mới chạy — rules cũ sẽ chặn ghi.</li>
           <li>Tạo Web app trong Project settings, copy cấu hình vào <b>firebase-config.js</b> (thay các chỗ DÁN_...).</li>
           <li>Đẩy lên GitHub, đợi GitHub Pages cập nhật vài phút, mở lại web — mục Trò chuyện sẽ hiện <b>“Realtime: Đang bật”</b>.</li>
         </ol>
@@ -332,16 +333,27 @@ S.chats.forEach(c=>{
 });
 function save(){localStorage.setItem(KEY,JSON.stringify(S));}
 
-/* FIREBASE REALTIME CHO CHAT — tùy chọn, không bắt buộc.
+/* FIREBASE REALTIME — tùy chọn, không bắt buộc.
    - Chưa cấu hình (firebase-config.js còn chỗ DÁN_...) hoặc CDN bị chặn:
-     fbOn=false, chat chạy đúng như cũ bằng localStorage, không lỗi.
-   - Đã cấu hình: đăng nhập ẩn danh (Firebase Auth anonymous), tin nhắn
-     ghi vào Realtime Database dưới chats/{chatId}/messages, các máy khác
-     nghe bằng onChildAdded nên tin nhắn hiện trực tiếp không cần tải lại.
-     Đăng nhập/đăng ký tài khoản local vẫn giữ nguyên — tên hiển thị trong
-     tin nhắn là tên tài khoản local đang đăng nhập, KHÔNG thay bằng
-     Firebase Auth email/password. localStorage vẫn là bộ nhớ đệm. */
+     fbOn=false, app chạy đúng như cũ bằng localStorage, không lỗi.
+   - Đã cấu hình: đăng nhập ẩn danh (Firebase Auth anonymous), rồi đồng bộ:
+       + tin nhắn chat dưới chats/{chatId}/messages (nghe child_added),
+       + tài khoản /accounts/{id}, chờ duyệt /pending/{id},
+         thành viên /members/{id} (nghe 'value' cho cả 3 node).
+     Đăng nhập/đăng ký tài khoản của nhóm trong web vẫn giữ nguyên — tên
+     hiển thị là tên tài khoản local đang đăng nhập, KHÔNG thay bằng
+     Firebase Auth email/password. localStorage vẫn là bộ nhớ đệm.
+   - LƯU Ý BẢO MẬT (bản demo): Rules chỉ yêu cầu auth != null, nên bất kỳ
+     ai đăng nhập ẩn danh qua web này cũng đọc/ghi được các node trên,
+     kể cả băm mật khẩu (đã có salt riêng từng tài khoản). Đây KHÔNG phải
+     bảo mật cấp máy chủ — không dùng mật khẩu quan trọng, không dùng lại
+     mật khẩu của tài khoản khác. */
 let fbOn=false, fbDb=null, fbActiveRef=null, fbActiveChatId=null;
+/* Đồng bộ tài khoản: fbFirstSync = đã nhận dữ liệu lần đầu cho node đó
+   (để phân biệt "Firebase trống, cần đẩy local lên" với "Firebase đã bị
+   xóa sạch thật"); fbReady = listener đã nhận ít nhất 1 lần. */
+let fbFirstSync={accounts:false,pending:false,members:false};
+let fbReady={accounts:false,pending:false,members:false};
 function updateRtStatus(){
   const on=fbOn;
   const el=document.getElementById('rtStatus');
@@ -357,6 +369,8 @@ function updateRtStatus(){
     if(on){help.textContent='Chat realtime đang bật — tin nhắn gửi từ máy khác sẽ hiện trực tiếp, không cần tải lại trang.';}
     else{help.innerHTML='Muốn hai máy khác nhau chat với nhau trực tiếp, bật chat realtime theo hướng dẫn trong <a href="#" onclick="showView(\'settings\');document.getElementById(\'rtHelp\').scrollIntoView();return false;">Cài đặt → Bật chat realtime</a>.';}
   }
+  const acct=document.getElementById('acctSyncStatus');
+  if(acct)acct.textContent=on?'Đồng bộ tài khoản: Đang bật — tài khoản đăng ký ở máy khác cũng hiện ở đây để duyệt.':'Đồng bộ tài khoản: Chưa bật — tài khoản chỉ lưu trên máy này.';
 }
 function initFirebase(){
   try{
@@ -369,7 +383,7 @@ function initFirebase(){
     // Đăng nhập ẩn danh — chỉ để Realtime Database Rules (auth != null)
     // biết đây là một người dùng thật, không dùng để thay tài khoản local.
     firebase.auth().signInAnonymously().then(function(){
-      fbOn=true;updateRtStatus();
+      fbOn=true;attachFbAccountListeners();updateRtStatus();
     }).catch(function(e){console.warn('Firebase anonymous sign-in thất bại, chat chạy chế độ local:',e);fbOn=false;updateRtStatus();});
     return true;
   }catch(e){console.warn('Không bật được Firebase, chat chạy chế độ local:',e);fbOn=false;return false;}
@@ -401,16 +415,122 @@ function attachFbListener(chatId){
   });
 }
 
-/* ĐĂNG KÝ / ĐĂNG NHẬP — mật khẩu chỉ lưu dạng băm SHA-256, không lưu mật khẩu gốc */
-async function hashPassword(pw){
- try{
-  if(window.crypto&&crypto.subtle){
-   const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('socialNDT:'+pw));
-   return 'sha256:'+Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+/* ĐỒNG BỘ TÀI KHOẢN / CHỜ DUYỆT / THÀNH VIÊN qua Firebase.
+   Nguyên tắc: ghi lên Firebase chỉ xảy ra ở các hành động cụ thể
+   (đăng ký, duyệt, từ chối, thêm thành viên) và ở migration lần đầu.
+   Listener 'value' chỉ CẬP NHẬT local, không bao giờ tự ghi lại Firebase,
+   nên không có vòng lặp. save() chỉ ghi localStorage. */
+function fbSnapToArray(val){
+  if(!val||typeof val!=='object')return [];
+  return Object.keys(val).map(function(k){var o=val[k];if(!o||typeof o!=='object')o={};if(!o.id)o.id=k;return o;});
+}
+function fbApplyRemote(node, arr){
+  S[node]=arr.slice();
+  save();
+  if(currentView==='members')renderMembers();
+  renderNav();
+  if(!currentUser())renderAuth(); // đang ở màn hình đăng nhập thì cập nhật lại
+}
+function fbPushLocal(node, items){
+  if(!fbOn||!fbDb)return;
+  var list=items||S[node];
+  if(!list||!list.length)return;
+  var updates={};
+  list.forEach(function(x){if(x&&x.id)updates[x.id]=x;});
+  try{fbDb.ref(node).update(updates).catch(function(e){console.warn('Đẩy '+node+' lên Firebase thất bại:',e);});}
+  catch(e){console.warn('Đẩy '+node+' lên Firebase thất bại:',e);}
+}
+/* Hợp nhất dữ liệu Firebase với dữ liệu local: mục local nào chưa có trên
+   Firebase thì đẩy lên (upsert theo id), rồi áp dụng hợp nhất vào local. */
+function fbMergeRemote(node, remoteArr){
+  var ids={};remoteArr.forEach(function(x){if(x&&x.id)ids[x.id]=1;});
+  var missing=S[node].filter(function(x){return x&&x.id&&!ids[x.id];});
+  if(missing.length)fbPushLocal(node, missing);
+  fbApplyRemote(node, remoteArr.concat(missing));
+}
+function fbHandleValue(node, snap){
+  var val=snap.val();
+  var remote=fbSnapToArray(val);
+  fbReady[node]=true;
+  if(!fbFirstSync[node]){
+    fbFirstSync[node]=true;
+    if(!val){
+      // Firebase trống: nếu local có dữ liệu thì đẩy lên (migration),
+      // máy mới trống thì không đẩy gì. Listener sẽ dội lại dữ liệu vừa đẩy.
+      if(S[node].length)fbPushLocal(node);
+      updateRtStatus();
+      return;
+    }
+    fbMergeRemote(node, remote);
+  }else{
+    // Đã đồng bộ rồi: Firebase là nguồn đúng (kể cả khi bị xóa sạch).
+    fbApplyRemote(node, remote);
   }
- }catch(e){}
- let h=5381;const s='socialNDT:'+pw;for(let i=0;i<s.length;i++){h=(((h<<5)+h)+s.charCodeAt(i))>>>0;}
- return 'fallback:'+h.toString(16);
+  updateRtStatus();
+}
+function attachFbAccountListeners(){
+  if(!fbOn||!fbDb)return;
+  ['accounts','pending','members'].forEach(function(node){
+    try{
+      fbDb.ref(node).on('value',function(snap){fbHandleValue(node, snap);},function(e){console.warn('Nghe '+node+' trên Firebase thất bại:',e);});
+    }catch(e){console.warn('Nghe '+node+' trên Firebase thất bại:',e);}
+  });
+}
+/* Đọc 1 lần 1 node từ Firebase. Trả về mảng, [] nếu node trống,
+   null nếu lỗi/offline (để phía gọi giữ nguyên dữ liệu local). */
+async function fbFetchOnce(node){
+  if(!fbOn||!fbDb)return null;
+  try{var snap=await fbDb.ref(node).once('value');return fbSnapToArray(snap.val());}
+  catch(e){console.warn('Đọc '+node+' từ Firebase thất bại:',e);return null;}
+}
+/* Đọc lại cả 3 node 1 lần rồi hợp nhất vào local (dùng khi đăng nhập
+   mà listener chưa về kịp, và sau khi Khôi phục dữ liệu demo). */
+async function fbSyncNow(){
+  if(!fbOn||!fbDb)return;
+  var nodes=['accounts','pending','members'];
+  for(var i=0;i<nodes.length;i++){
+    var arr=await fbFetchOnce(nodes[i]);
+    if(arr&&arr.length)fbMergeRemote(nodes[i], arr);
+    else if(arr&&!arr.length&&!S[nodes[i]].length){fbFirstSync[nodes[i]]=true;fbReady[nodes[i]]=true;}
+  }
+  updateRtStatus();
+}
+
+/* ĐĂNG KÝ / ĐĂNG NHẬP — mật khẩu chỉ lưu dạng băm SHA-256, không lưu mật khẩu gốc.
+   Tài khoản mới có salt ngẫu nhiên riêng: hash = SHA-256('socialNDT:'+salt+':'+pw).
+   Tài khoản cũ không có salt vẫn kiểm tra bằng SHA-256('socialNDT:'+pw) như trước. */
+function makeSalt(){
+  try{
+    var a=new Uint8Array(16);crypto.getRandomValues(a);
+    return Array.from(a).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+  }catch(e){return 's'+Date.now().toString(36)+Math.floor(Math.random()*1e9).toString(36);}
+}
+async function hashPassword(pw, salt){
+  var input=salt?('socialNDT:'+salt+':'+pw):('socialNDT:'+pw);
+  try{
+    if(window.crypto&&crypto.subtle){
+      const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
+      return 'sha256:'+Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+  }catch(e){}
+  let h=5381;for(let i=0;i<input.length;i++){h=(((h<<5)+h)+input.charCodeAt(i))>>>0;}
+  return 'fallback:'+h.toString(16);
+}
+async function checkPassword(pw, acc){
+  if(acc.salt){var h=await hashPassword(pw, acc.salt);return h===acc.passHash;}
+  if((await hashPassword(pw))===acc.passHash)return true;
+  // Tài khoản cũ tạo trước khi đổi cách băm (bản đăng nhập đầu tiên):
+  // thử SHA-256(mật khẩu) thuần, cả dạng hex trần và dạng có tiền tố 'sha256:'.
+  try{
+    if(window.crypto&&crypto.subtle){
+      const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pw));
+      const hex=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+      if(hex===acc.passHash||('sha256:'+hex)===acc.passHash)return true;
+    }
+  }catch(e){}
+  let hh=5381;for(let i=0;i<pw.length;i++){hh=(((hh<<5)+hh)+pw.charCodeAt(i))>>>0;}
+  if(('fallback:'+hh.toString(16))===acc.passHash)return true;
+  return false;
 }
 function currentUser(){return S.accounts.find(a=>a.id===S.currentUserId)||null;}
 function isAdmin(){const u=currentUser();return !!(u&&u.role==='admin');}
@@ -439,8 +559,24 @@ async function registerUser(){
  if(pw.length<6){showAuthMsg('err','Mật khẩu phải có tối thiểu 6 ký tự.');return;}
  if(pw!==pw2){showAuthMsg('err','Mật khẩu nhập lại chưa khớp.');return;}
  if(S.accounts.some(a=>a.email===email)||S.pending.some(a=>a.email===email)){showAuthMsg('err','Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.');return;}
- const passHash=await hashPassword(pw);
- const acc={id:uid('a'),name,email,passHash,role:S.accounts.length===0?'admin':'member',status:S.accounts.length===0?'active':'pending'};
+ // Đồng bộ bật mà listener chưa về kịp: đọc 1 lần từ Firebase để biết
+ // đã có tài khoản nào chưa (quyết định tài khoản đầu tiên = admin) và
+ // tránh trùng email với tài khoản đăng ký ở máy khác.
+ if(fbOn&&fbDb&&(!fbReady.accounts||!fbReady.pending)){
+  var fbAcc=await fbFetchOnce('accounts');if(fbAcc&&fbAcc.length)fbMergeRemote('accounts', fbAcc);
+  var fbPen=await fbFetchOnce('pending');if(fbPen&&fbPen.length)fbMergeRemote('pending', fbPen);
+  if(S.accounts.some(a=>a.email===email)||S.pending.some(a=>a.email===email)){showAuthMsg('err','Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.');return;}
+ }
+ const salt=makeSalt();
+ const passHash=await hashPassword(pw, salt);
+ const isFirst=S.accounts.length===0;
+ const acc={id:uid('a'),name,email,passHash,salt,role:isFirst?'admin':'member',status:isFirst?'active':'pending'};
+ if(fbOn&&fbDb){
+  // Ghi lên Firebase trước (vào /accounts nếu là tài khoản đầu tiên,
+  // vào /pending nếu không); lỗi thì vẫn lưu local như cũ.
+  try{await fbDb.ref((isFirst?'accounts/':'pending/')+acc.id).set(acc);}
+  catch(e){console.warn('Ghi tài khoản lên Firebase thất bại, chỉ lưu local:',e);}
+ }
  if(acc.status==='active'){
   S.accounts.push(acc);S.currentUserId=acc.id;S.myName=acc.name;save();renderAuth();
   alert('Chào mừng '+acc.name+'! Bạn là tài khoản đầu tiên nên tự động trở thành Quản trị viên.');
@@ -454,25 +590,43 @@ async function loginUser(){
  const email=document.getElementById('loginEmail').value.trim().toLowerCase();
  const pw=document.getElementById('loginPass').value;
  if(!email||!pw){showAuthMsg('err','Hãy nhập đủ email và mật khẩu.');return;}
+ // Đồng bộ bật mà listener chưa về kịp (mở web trên máy mới): đọc 1 lần
+ // từ Firebase trước khi báo lỗi, để tài khoản đăng ký ở máy khác vẫn
+ // đăng nhập được. Lỗi/offline thì giữ nguyên dữ liệu local.
+ if(fbOn&&fbDb&&(!fbReady.accounts||!fbReady.pending)){
+  var fbAcc=await fbFetchOnce('accounts');if(fbAcc&&fbAcc.length)fbMergeRemote('accounts', fbAcc);
+  var fbPen=await fbFetchOnce('pending');if(fbPen&&fbPen.length)fbMergeRemote('pending', fbPen);
+ }
  const pend=S.pending.find(a=>a.email===email);
  if(pend){showAuthMsg('err','Tài khoản đang chờ quản trị viên duyệt, bạn chưa đăng nhập được. Hãy liên hệ quản trị viên.');return;}
  const acc=S.accounts.find(a=>a.email===email);
  if(!acc){showAuthMsg('err','Không tìm thấy tài khoản với email này. Hãy kiểm tra lại email hoặc đăng ký tài khoản mới.');return;}
- const passHash=await hashPassword(pw);
- if(passHash!==acc.passHash){showAuthMsg('err','Mật khẩu chưa đúng. Hãy thử lại.');return;}
+ if(!(await checkPassword(pw, acc))){showAuthMsg('err','Mật khẩu chưa đúng. Hãy thử lại.');return;}
  S.currentUserId=acc.id;S.myName=acc.name;save();renderAuth();showView('feed');
 }
 function logout(){S.currentUserId=null;save();renderAuth();switchAuthTab('login');document.getElementById('loginPass').value='';}
-function approveUser(id){
+async function approveUser(id){
  if(!isAdmin()){alert('Chỉ quản trị viên mới duyệt được tài khoản.');return;}
  const i=S.pending.findIndex(a=>a.id===id);if(i<0)return;
- const acc=S.pending.splice(i,1)[0];acc.status='active';S.accounts.push(acc);
- if(!S.members.some(m=>m.name===acc.name))S.members.push({id:uid('m'),name:acc.name,role:'Thành viên',demo:false});
+ const acc=S.pending.splice(i,1)[0];acc.status='active';
+ const member={id:uid('m'),name:acc.name,role:'Thành viên',demo:false};
+ if(fbOn&&fbDb){
+  // Đồng bộ lên Firebase: xóa khỏi /pending, thêm vào /accounts và /members.
+  // Lỗi thì vẫn duyệt local như cũ (máy khác sẽ thấy khi mạng lại ổn).
+  try{
+   await fbDb.ref('pending/'+acc.id).remove();
+   await fbDb.ref('accounts/'+acc.id).set(acc);
+   await fbDb.ref('members/'+member.id).set(member);
+  }catch(e){console.warn('Đồng bộ duyệt tài khoản lên Firebase thất bại, chỉ lưu local:',e);}
+ }
+ S.accounts.push(acc);
+ if(!S.members.some(m=>m.name===acc.name))S.members.push(member);
  save();pushNotif('Quản trị viên đã duyệt tài khoản '+acc.name+'.');renderMembers();renderNav();
 }
-function rejectUser(id){
+async function rejectUser(id){
  if(!isAdmin()){alert('Chỉ quản trị viên mới từ chối được tài khoản.');return;}
  if(!confirm('Từ chối yêu cầu đăng ký này?'))return;
+ if(fbOn&&fbDb){try{await fbDb.ref('pending/'+id).remove();}catch(e){console.warn('Xóa yêu cầu chờ duyệt trên Firebase thất bại, chỉ xóa local:',e);}}
  S.pending=S.pending.filter(a=>a.id!==id);save();renderMembers();
 }
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -692,13 +846,15 @@ function renderMembers(){
  <div class="list-item"><div class="avatar">${initials(m.name)}</div><div><b>${esc(m.name)}${m.demo?'<span class="demo-tag">DEMO</span>':''}</b><p class="muted">${esc(m.role||'Thành viên')}</p></div><span class="sp"></span><button class="btn ghost small" onclick="startChat('${esc(m.name)}')">Nhắn tin</button></div>`).join('')||'<p class="muted">Không tìm thấy thành viên nào.</p>';
 }
 function addMember(){const n=document.getElementById('newMemberName').value.trim();if(!n){alert('Hãy nhập tên thành viên.');return;}
- S.members.push({id:uid('m'),name:n,role:document.getElementById('newMemberRole').value.trim()||'Thành viên',demo:false});
+ const m={id:uid('m'),name:n,role:document.getElementById('newMemberRole').value.trim()||'Thành viên',demo:false};
+ if(fbOn&&fbDb){try{fbDb.ref('members/'+m.id).set(m).catch(function(e){console.warn('Thêm thành viên lên Firebase thất bại, chỉ lưu local:',e);});}catch(e){console.warn('Thêm thành viên lên Firebase thất bại, chỉ lưu local:',e);}}
+ S.members.push(m);
  document.getElementById('newMemberName').value='';document.getElementById('newMemberRole').value='';save();renderMembers();renderNav();}
 function startChat(name){let c=S.chats.find(x=>x.with===name&&!x.isGroup);if(!c){c={id:uid('c'),with:name,isGroup:false,members:[name],unread:1,msgs:[{id:uid('mg'),from:name,text:'Chào bạn!',photo:'',time:Date.now()}]};S.chats.unshift(c);save();}showView('chat');openChat(c.id);}
 
 /* CÀI ĐẶT */
-function saveSettings(){S.groupName=document.getElementById('setGroupName').value.trim()||S.groupName;S.myName=document.getElementById('setMyName').value.trim()||S.myName;const u=currentUser();if(u)u.name=S.myName;save();renderNav();alert('Đã lưu cài đặt.');}
-function resetDemo(){if(!confirm('Xóa hết dữ liệu hiện tại (kể cả tài khoản đã đăng ký) và khôi phục dữ liệu demo?'))return;localStorage.removeItem(KEY);S=seed();save();renderAuth();switchAuthTab('login');showView('feed');}
+function saveSettings(){S.groupName=document.getElementById('setGroupName').value.trim()||S.groupName;S.myName=document.getElementById('setMyName').value.trim()||S.myName;const u=currentUser();if(u){u.name=S.myName;if(fbOn&&fbDb){try{fbDb.ref('accounts/'+u.id+'/name').set(S.myName).catch(function(e){console.warn('Đồng bộ tên hiển thị lên Firebase thất bại:',e);});}catch(e){}}}save();renderNav();alert('Đã lưu cài đặt.');}
+function resetDemo(){if(!confirm('Khôi phục dữ liệu demo trên máy này? Tài khoản và thành viên đã đồng bộ qua Firebase sẽ được tải lại sau đó.'))return;localStorage.removeItem(KEY);S=seed();save();renderAuth();switchAuthTab('login');showView('feed');if(fbOn&&fbDb)fbSyncNow();}
 
 initFirebase();updateRtStatus();
 renderAuth();renderFeed();
